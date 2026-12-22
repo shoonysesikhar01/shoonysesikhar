@@ -1,7 +1,34 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
+import { supabase } from '../services/supabaseClient';
+import CreatePostBox from '../components/CreatePostBox';
 
 export default function AboutUs() {
+  const [posts, setPosts] = useState([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+
+  const fetchPosts = async () => {
+    setLoadingPosts(true);
+    const { data, error } = await supabase
+      .from('posts')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      setPosts(data);
+    }
+    setLoadingPosts(false);
+  };
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  const handlePostCreated = (newPost) => {
+    setPosts((prev) => [newPost, ...prev]);
+  };
+
   return (
     <div className="bg-[#f1f5f9] min-h-screen py-10">
       <div className="max-w-5xl mx-auto px-4 space-y-8">
@@ -140,6 +167,55 @@ export default function AboutUs() {
               </a>
             </div>
           </div>
+        </div>
+
+        {/* Add a Post & Live Feed Section */}
+        <div className="space-y-6">
+          <CreatePostBox onPostCreated={handlePostCreated} />
+
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-gray-900">हालिया पोस्ट्स</h2>
+
+            {loadingPosts ? (
+              <p className="text-sm text-gray-500">पोस्ट्स लोड हो रही हैं...</p>
+            ) : posts.length === 0 ? (
+              <p className="text-sm text-gray-500">अभी कोई पोस्ट नहीं है।</p>
+            ) : (
+              posts.map((post) => (
+                <article
+                  key={post.id}
+                  className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span className="rounded bg-red-50 px-2.5 py-0.5 font-semibold text-[#d60000]">
+                      {post.category}
+                    </span>
+                    <span>{new Date(post.created_at).toLocaleString('hi-IN')}</span>
+                  </div>
+
+                  {post.caption && (
+                    <p className="whitespace-pre-line text-sm text-gray-800">
+                      {post.caption}
+                    </p>
+                  )}
+
+                  {post.image_url && (
+                    <img
+                      src={post.image_url}
+                      alt={post.caption || 'News post'}
+                      className="max-h-96 w-full rounded-xl object-cover"
+                    />
+                  )}
+                </article>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="text-center pt-2">
+          <Link to="/" className="text-sm font-semibold text-[#d60000] hover:underline">
+            ← होम पेज पर वापस जाएं
+          </Link>
         </div>
       </div>
     </div>

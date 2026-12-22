@@ -139,7 +139,7 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2.5">
                 <i className="fa-solid fa-globe text-[#d60000] shrink-0"></i>
-                <span>वेबसाइट: www.shoonysesikhar.com</span>
+                <span>वेबसाइट: www.shoonyseshikhar.com</span>
               </li>
             </ul>
 
@@ -171,3 +171,6 @@ export default function Footer() {
     </footer>
   );
 }
+
+
+
