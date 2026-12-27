@@ -5,6 +5,7 @@ import NewsCard from '../components/NewsCard';
 import BreakingTicker from '../components/BreakingTicker';
 import AdBanner from '../components/AdBanner';
 import YouTubeSyncModal from '../components/YouTubeSyncModal';
+import { fetchPublishedPosts } from '../services/postsService';
 import {
   getSavedVideos,
   getPlayerEmbedUrl,
@@ -21,11 +22,35 @@ export default function Home() {
   const [autoStreamMode, setAutoStreamMode] = useState(true);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
 
+  // Supabase Live Posts state
+  const [livePosts, setLivePosts] = useState([]);
+  const [loadingLivePosts, setLoadingLivePosts] = useState(true);
+
   // Sync state if storage changes
   useEffect(() => {
     const handleStorage = () => setVideoList(getSavedVideos());
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  // Load published posts from Supabase
+  useEffect(() => {
+    let active = true;
+
+    fetchPublishedPosts({ limit: 8 })
+      .then((data) => {
+        if (active) setLivePosts(data || []);
+      })
+      .catch((err) => {
+        console.error('Supabase live posts error:', err);
+      })
+      .finally(() => {
+        if (active) setLoadingLivePosts(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Filter news for regional section
@@ -57,10 +82,8 @@ export default function Home() {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column (8 cols): Lead Story + 2 Sub-leads */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Big Lead News */}
             <NewsCard article={leadArticle} variant="lead" />
 
-            {/* 2 Sub-lead Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {subLeadArticles.map((article) => (
                 <NewsCard key={article.id} article={article} variant="featured" />
@@ -196,6 +219,62 @@ export default function Home() {
           </div>
         </section>
 
+        {/* 2.5 LIVE DESK POSTS (From Supabase) */}
+        {(loadingLivePosts || livePosts.length > 0) && (
+          <section className="bg-white rounded-xl p-4 sm:p-6 border border-gray-200 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 mb-5">
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-6 bg-[#d60000] rounded-full"></div>
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900">
+                  ताज़ा डेस्क अपडेट्स (Live Desk)
+                </h2>
+              </div>
+              <Link to="/about" className="text-xs font-bold text-[#d60000] hover:underline">
+                सभी पोस्ट्स →
+              </Link>
+            </div>
+
+            {loadingLivePosts ? (
+              <p className="text-sm text-gray-500">पोस्ट्स लोड हो रही हैं...</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {livePosts.map((post) => (
+                  <article
+                    key={post.id}
+                    className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-xs flex flex-col"
+                  >
+                    {post.image_url && (
+                      <img
+                        src={post.image_url}
+                        alt={post.caption || 'Live Desk Post'}
+                        className="h-44 w-full object-cover"
+                        loading="lazy"
+                      />
+                    )}
+                    <div className="p-4 flex-1 flex flex-col justify-between space-y-2">
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-gray-500 mb-1.5">
+                          <span className="rounded bg-red-50 px-2 py-0.5 font-semibold text-[#d60000]">
+                            {post.category || 'अपडेट'}
+                          </span>
+                          <span>
+                            {post.created_at
+                              ? new Date(post.created_at).toLocaleDateString('hi-IN')
+                              : ''}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900 line-clamp-3 whitespace-pre-line">
+                          {post.caption || 'ताज़ा समाचार'}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* 3. REGIONAL & DISTRICT NEWS (City Switcher Tabs) */}
         <section className="bg-white rounded-xl p-4 sm:p-6 border border-gray-200 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200 mb-5">
@@ -206,7 +285,6 @@ export default function Home() {
               </h2>
             </div>
 
-            {/* Filter buttons */}
             <div className="flex flex-wrap gap-1.5">
               {states.map((st) => (
                 <button
@@ -233,7 +311,6 @@ export default function Home() {
 
         {/* 4. VIDEO BULLETIN SECTION (AUTOMATIC DAILY YOUTUBE STREAM) */}
         <section className="bg-[#111827] text-white rounded-2xl p-4 sm:p-6 shadow-md overflow-hidden">
-          {/* Section Header with Live Stream Badges */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-3 border-b border-gray-800">
             <div className="flex items-center gap-3">
               <span className="w-3 h-3 rounded-full bg-red-600 live-pulse"></span>
@@ -280,7 +357,6 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Main Video Player */}
             <div className="lg:col-span-8 bg-black rounded-xl overflow-hidden shadow-lg border border-gray-800">
               <div className="relative aspect-video">
                 <iframe
@@ -325,7 +401,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Video Playlist Cards (Scrollable List of Real Channel Videos) */}
             <div className="lg:col-span-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -404,17 +479,13 @@ export default function Home() {
 
         {/* 5. POLITICS & CRIME SECTION (2-Column Grid) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Politics (राजनीति) */}
           <section className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
             <div className="flex items-center justify-between pb-3 border-b-2 border-gray-100 mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 bg-blue-700 rounded-sm"></span>
                 <h3 className="text-base sm:text-lg font-bold text-gray-900">राजनीति (Politics)</h3>
               </div>
-              <Link
-                to="/category/राजनीति"
-                className="text-xs font-bold text-blue-700 hover:underline"
-              >
+              <Link to="/category/राजनीति" className="text-xs font-bold text-blue-700 hover:underline">
                 सभी राजनीति खबरें →
               </Link>
             </div>
@@ -425,17 +496,13 @@ export default function Home() {
             </div>
           </section>
 
-          {/* Crime (अपराध व कानून व्यवस्था) */}
           <section className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
             <div className="flex items-center justify-between pb-3 border-b-2 border-gray-100 mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 bg-slate-900 rounded-sm"></span>
                 <h3 className="text-base sm:text-lg font-bold text-gray-900">क्राइम बुलेटिन (Crime)</h3>
               </div>
-              <Link
-                to="/category/अपराध"
-                className="text-xs font-bold text-[#d60000] hover:underline"
-              >
+              <Link to="/category/अपराध" className="text-xs font-bold text-[#d60000] hover:underline">
                 सभी अपराध खबरें →
               </Link>
             </div>
@@ -456,10 +523,7 @@ export default function Home() {
                 सरकारी योजनाएं, रोजगार व जनहित
               </h2>
             </div>
-            <Link
-              to="/category/सरकारी योजना"
-              className="text-xs font-bold text-emerald-600 hover:underline"
-            >
+            <Link to="/category/सरकारी योजना" className="text-xs font-bold text-emerald-600 hover:underline">
               सभी योजनाएं देखें →
             </Link>
           </div>
@@ -479,10 +543,7 @@ export default function Home() {
                 खेल, मनोरंजन एवं धर्म-संस्कृति
               </h2>
             </div>
-            <Link
-              to="/category/खेल"
-              className="text-xs font-bold text-[#d60000] hover:underline"
-            >
+            <Link to="/category/खेल" className="text-xs font-bold text-[#d60000] hover:underline">
               और खबरें देखें →
             </Link>
           </div>
@@ -494,7 +555,6 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Sync / Add Video Modal */}
       <YouTubeSyncModal
         isOpen={isSyncModalOpen}
         onClose={() => setIsSyncModalOpen(false)}

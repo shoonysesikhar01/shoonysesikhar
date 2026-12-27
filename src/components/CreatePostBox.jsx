@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../services/supabaseClient";
 
-export default function CreatePostBox({ onPostCreated }) {
+export default function CreatePostBox({ onPostCreated, defaultStatus = "published" }) {
   const [caption, setCaption] = useState("");
   const [category, setCategory] = useState("General");
   const [imageFile, setImageFile] = useState(null);
@@ -45,11 +45,21 @@ export default function CreatePostBox({ onPostCreated }) {
     setErrorMsg("");
 
     try {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        throw new Error("Kripya pehle reporter/admin account se login karein.");
+      }
+
       let imageUrl = null;
+      let imagePath = null;
 
       if (imageFile) {
         const ext = imageFile.name.split(".").pop();
-        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+        const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
         const { error: uploadError } = await supabase.storage
           .from("news-images")
@@ -62,6 +72,7 @@ export default function CreatePostBox({ onPostCreated }) {
           .getPublicUrl(fileName);
 
         imageUrl = urlData.publicUrl;
+        imagePath = fileName;
       }
 
       const { data: insertedPost, error: insertError } = await supabase
@@ -71,6 +82,9 @@ export default function CreatePostBox({ onPostCreated }) {
             caption: caption.trim(),
             category,
             image_url: imageUrl,
+            image_path: imagePath,
+            author_id: user.id,
+            status: defaultStatus,
           },
         ])
         .select()
