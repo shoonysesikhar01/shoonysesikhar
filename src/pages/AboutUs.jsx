@@ -4,6 +4,7 @@ import logoImg from '../assets/logo.png';
 import { supabase } from '../services/supabaseClient';
 import { getCurrentUserAccess, deletePostWithMedia } from '../services/postsService';
 import CreatePostBox from '../components/CreatePostBox';
+import ShareButton from '../components/ShareButton';
 
 export default function AboutUs() {
   const [posts, setPosts] = useState([]);
@@ -187,7 +188,7 @@ export default function AboutUs() {
               </button>
             </form>
           ) : (
-            <div className="rounded-2xl border border-gray-200 bg-white px-5 py-3.5 space-y-1 text-xs sm:text-sm">
+            <div className="rounded-2xl border border-gray-200 bg-white px-5 py-3.5 text-xs sm:text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-gray-700">
                   Logged in: <strong>{access.user.email}</strong>{' '}
@@ -207,9 +208,6 @@ export default function AboutUs() {
                 >
                   Logout
                 </button>
-              </div>
-              <div className="text-[11px] text-gray-500">
-                UID: {access.user.id} | role: {String(access.profile?.role)} | canPost: {String(access.canPost)}
               </div>
             </div>
           )}
@@ -234,7 +232,7 @@ export default function AboutUs() {
                     key={post.id}
                     className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs space-y-3"
                   >
-                    <div className="flex items-center justify-between gap-3 text-xs text-gray-500">
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500">
                       <div className="flex items-center gap-2">
                         <span className="rounded bg-red-50 px-2.5 py-0.5 font-semibold text-[#d60000]">
                           {post.category}
@@ -242,31 +240,44 @@ export default function AboutUs() {
                         <span>{new Date(post.created_at).toLocaleString('hi-IN')}</span>
                       </div>
 
-                      {canDeleteThisPost && (
-                        <button
-                          type="button"
-                          disabled={deletingId === post.id}
-                          onClick={() => handleDeletePost(post)}
-                          className="rounded bg-red-600 px-3 py-1 font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
-                        >
-                          {deletingId === post.id ? 'हट रहा है...' : 'डिलीट'}
-                        </button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <ShareButton post={post} />
+
+                        {canDeleteThisPost && (
+                          <button
+                            type="button"
+                            disabled={deletingId === post.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeletePost(post);
+                            }}
+                            className="rounded bg-red-600 px-3 py-1 font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                          >
+                            {deletingId === post.id ? 'हट रहा है...' : 'डिलीट'}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    {post.caption && (
-                      <p className="whitespace-pre-line text-sm text-gray-800">
-                        {post.caption}
-                      </p>
-                    )}
+                    <Link
+                      to={`/news/${post.id}`}
+                      state={{ post }}
+                      className="block space-y-3 group"
+                    >
+                      {post.caption && (
+                        <p className="whitespace-pre-line text-sm text-gray-800 group-hover:text-[#d60000]">
+                          {post.caption}
+                        </p>
+                      )}
 
-                    {post.image_url && (
-                      <img
-                        src={post.image_url}
-                        alt={post.caption || 'News post'}
-                        className="max-h-96 w-full rounded-xl object-cover"
-                      />
-                    )}
+                      {post.image_url && (
+                        <img
+                          src={post.image_url}
+                          alt={post.caption || 'News post'}
+                          className="max-h-96 w-full rounded-xl object-cover"
+                        />
+                      )}
+                    </Link>
                   </article>
                 );
               })

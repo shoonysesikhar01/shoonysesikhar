@@ -5,6 +5,7 @@ import NewsCard from '../components/NewsCard';
 import BreakingTicker from '../components/BreakingTicker';
 import AdBanner from '../components/AdBanner';
 import YouTubeSyncModal from '../components/YouTubeSyncModal';
+import ShareButton from '../components/ShareButton';
 import { fetchPublishedPosts } from '../services/postsService';
 import {
   getSavedVideos,
@@ -12,7 +13,6 @@ import {
   YOUTUBE_CHANNEL_HANDLE,
   YOUTUBE_CHANNEL_URL,
   YOUTUBE_SUBSCRIBE_URL,
-  YOUTUBE_UPLOADS_PLAYLIST_ID
 } from '../services/youtube';
 
 export default function Home() {
@@ -26,14 +26,12 @@ export default function Home() {
   const [livePosts, setLivePosts] = useState([]);
   const [loadingLivePosts, setLoadingLivePosts] = useState(true);
 
-  // Sync state if storage changes
   useEffect(() => {
     const handleStorage = () => setVideoList(getSavedVideos());
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  // Load published posts from Supabase
   useEffect(() => {
     let active = true;
 
@@ -53,13 +51,11 @@ export default function Home() {
     };
   }, []);
 
-  // Filter news for regional section
   const regionalNews =
     selectedState === 'सभी'
       ? news
       : news.filter((n) => n.state === selectedState);
 
-  // Grouped news
   const leadArticle = news.find((n) => n.isLead) || news[0];
   const subLeadArticles = news.filter((n) => n.featured && n.id !== leadArticle.id).slice(0, 2);
   const rajneetiNews = news.filter((n) => n.category === 'राजनीति').slice(0, 4);
@@ -78,9 +74,8 @@ export default function Home() {
           <AdBanner slot="top" />
         </div>
 
-        {/* 2. MAIN HERO SECTION (UPTV Live 3-Column Split Layout) */}
+        {/* 2. MAIN HERO SECTION */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column (8 cols): Lead Story + 2 Sub-leads */}
           <div className="lg:col-span-8 space-y-6">
             <NewsCard article={leadArticle} variant="lead" />
 
@@ -91,9 +86,8 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Right Column (4 cols): UPTV Live Sidebar Widgets */}
           <div className="lg:col-span-4 space-y-5">
-            {/* Widget 1: Trending News / फटाफट 5 */}
+            {/* Widget 1: Trending News */}
             <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden">
               <div className="bg-gradient-to-r from-[#d60000] to-[#b00000] text-white px-4 py-2.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -241,19 +235,23 @@ export default function Home() {
                 {livePosts.map((post) => (
                   <article
                     key={post.id}
-                    className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-xs flex flex-col"
+                    className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-xs flex flex-col justify-between"
                   >
-                    {post.image_url && (
-                      <img
-                        src={post.image_url}
-                        alt={post.caption || 'Live Desk Post'}
-                        className="h-44 w-full object-cover"
-                        loading="lazy"
-                      />
-                    )}
-                    <div className="p-4 flex-1 flex flex-col justify-between space-y-2">
-                      <div>
-                        <div className="flex items-center justify-between text-[11px] text-gray-500 mb-1.5">
+                    <Link
+                      to={`/news/${post.id}`}
+                      state={{ post, isLivePost: true }}
+                      className="block flex-1 group"
+                    >
+                      {post.image_url && (
+                        <img
+                          src={post.image_url}
+                          alt={post.caption || 'Live Desk Post'}
+                          className="h-44 w-full object-cover"
+                          loading="lazy"
+                        />
+                      )}
+                      <div className="p-4 space-y-2">
+                        <div className="flex items-center justify-between text-[11px] text-gray-500">
                           <span className="rounded bg-red-50 px-2 py-0.5 font-semibold text-[#d60000]">
                             {post.category || 'अपडेट'}
                           </span>
@@ -263,10 +261,21 @@ export default function Home() {
                               : ''}
                           </span>
                         </div>
-                        <p className="text-xs sm:text-sm font-semibold text-gray-900 line-clamp-3 whitespace-pre-line">
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900 group-hover:text-[#d60000] transition line-clamp-3 whitespace-pre-line">
                           {post.caption || 'ताज़ा समाचार'}
                         </p>
                       </div>
+                    </Link>
+
+                    <div className="px-4 py-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
+                      <Link
+                        to={`/news/${post.id}`}
+                        state={{ post, isLivePost: true }}
+                        className="text-[11px] font-bold text-[#d60000] hover:underline"
+                      >
+                        पूरा पढ़ें →
+                      </Link>
+                      <ShareButton post={post} />
                     </div>
                   </article>
                 ))}
@@ -275,7 +284,7 @@ export default function Home() {
           </section>
         )}
 
-        {/* 3. REGIONAL & DISTRICT NEWS (City Switcher Tabs) */}
+        {/* 3. REGIONAL & DISTRICT NEWS */}
         <section className="bg-white rounded-xl p-4 sm:p-6 border border-gray-200 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200 mb-5">
             <div className="flex items-center gap-2">
@@ -309,7 +318,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 4. VIDEO BULLETIN SECTION (AUTOMATIC DAILY YOUTUBE STREAM) */}
+        {/* 4. VIDEO BULLETIN SECTION */}
         <section className="bg-[#111827] text-white rounded-2xl p-4 sm:p-6 shadow-md overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-3 border-b border-gray-800">
             <div className="flex items-center gap-3">
@@ -477,7 +486,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 5. POLITICS & CRIME SECTION (2-Column Grid) */}
+        {/* 5. POLITICS & CRIME SECTION */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-xs">
             <div className="flex items-center justify-between pb-3 border-b-2 border-gray-100 mb-4">
@@ -514,7 +523,7 @@ export default function Home() {
           </section>
         </div>
 
-        {/* 6. GOVT SCHEMES & PUBLIC INTEREST (सरकारी योजनाएं) */}
+        {/* 6. GOVT SCHEMES */}
         <section className="bg-white rounded-xl p-4 sm:p-6 border border-gray-200 shadow-xs">
           <div className="flex items-center justify-between pb-3 border-b border-gray-200 mb-5">
             <div className="flex items-center gap-2">
@@ -534,7 +543,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 7. SPORTS, ENTERTAINMENT & FAITH (अन्य विविध खबरें) */}
+        {/* 7. SPORTS, ENTERTAINMENT & FAITH */}
         <section className="bg-white rounded-xl p-4 sm:p-6 border border-gray-200 shadow-xs">
           <div className="flex items-center justify-between pb-3 border-b border-gray-200 mb-5">
             <div className="flex items-center gap-2">

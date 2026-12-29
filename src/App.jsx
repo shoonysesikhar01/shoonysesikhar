@@ -1,4 +1,3 @@
-
 import { Routes, Route, Link } from 'react-router-dom';
 
 import Navbar from './components/Navbar';
@@ -22,6 +21,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/news/:id" element={<ArticleDetail />} />
+          <Route path="/article/:id" element={<ArticleDetail />} />
           <Route path="/category/:name" element={<CategoryPage />} />
           <Route path="/about" element={<AboutUs />} />
           <Route path="/videos" element={<Videos />} />

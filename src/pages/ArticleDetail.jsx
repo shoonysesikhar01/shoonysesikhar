@@ -1,13 +1,189 @@
-import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useParams, Link } from 'react-router-dom';
 import { news, trendingNews } from '../data/news';
+import { supabase } from '../services/supabaseClient';
 import NewsCard from '../components/NewsCard';
 import AdBanner from '../components/AdBanner';
 
 export default function ArticleDetail() {
   const { id } = useParams();
+  const location = useLocation();
+
+  const rawId = String(id || '');
+  const isLiveRoute = rawId.startsWith('live-');
+  const cleanId = isLiveRoute ? rawId.replace(/^live-/, '') : rawId;
+  const statePost = location.state?.post || null;
+
   const [copied, setCopied] = useState(false);
-  const article = news.find((n) => n.id === parseInt(id));
+  const [liveArticle, setLiveArticle] = useState(
+    isLiveRoute || location.state?.isLivePost ? statePost : null
+  );
+  const [loadingLive, setLoadingLive] = useState(
+    Boolean((isLiveRoute || location.state?.isLivePost) && !statePost)
+  );
+
+  const staticArticle = !isLiveRoute
+    ? news.find((n) => String(n.id) === String(cleanId)) || null
+    : null;
+
+  useEffect(() => {
+    const shouldLoadLive = isLiveRoute || Boolean(location.state?.isLivePost);
+
+    if (!shouldLoadLive) {
+      setLiveArticle(null);
+      setLoadingLive(false);
+      return;
+    }
+
+    let active = true;
+
+    if (statePost) {
+      setLiveArticle(statePost);
+      setLoadingLive(false);
+    } else {
+      setLoadingLive(true);
+    }
+
+    supabase
+      .from('posts')
+      .select('*')
+      .eq('id', cleanId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!error && data) {
+          setLiveArticle({ ...data, isLivePost: true });
+        } else if (!statePost) {
+          setLiveArticle(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingLive(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [cleanId, isLiveRoute, statePost, location.state?.isLivePost]);
+
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+
+  const handleCopyLink = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(currentUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  if (loadingLive) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-24 text-center text-sm text-gray-500">
+        पोस्ट लोड हो रही है...
+      </div>
+    );
+  }
+
+  // LIVE DESK POST VIEW (Supabase)
+  if (isLiveRoute || liveArticle) {
+    if (!liveArticle) {
+      return (
+        <div className="max-w-2xl mx-auto px-4 py-24 text-center">
+          <div className="w-16 h-16 bg-red-100 text-[#d60000] rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+            !
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">पोस्ट नहीं मिली</h2>
+          <p className="text-gray-500 text-sm mb-6">यह डेस्क पोस्ट हटा दी गई है या इसका लिंक गलत हो सकता है।</p>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 bg-[#d60000] text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-[#b00000] transition"
+          >
+            <i className="fa-solid fa-house text-xs"></i>
+            मुख्य पृष्ठ पर वापस जाएं
+          </Link>
+        </div>
+      );
+    }
+
+    const liveCategory = liveArticle.category || 'अपडेट';
+    const livePhoto = liveArticle.image_url || liveArticle.image || '';
+    const liveDescription =
+      liveArticle.caption || liveArticle.content || liveArticle.description || '';
+    const liveTitle = liveArticle.title || liveDescription.slice(0, 90) || 'ताज़ा डेस्क अपडेट';
+    const liveDate = liveArticle.created_at
+      ? new Date(liveArticle.created_at).toLocaleString('hi-IN')
+      : 'हालिया';
+
+    return (
+      <div className="bg-[#f1f5f9] min-h-screen py-6">
+        <div className="max-w-4xl mx-auto px-4">
+          <nav className="text-xs text-gray-500 mb-4 flex flex-wrap items-center gap-1.5">
+            <Link to="/" className="hover:text-[#d60000] transition">होम</Link>
+            <span>›</span>
+            <span className="text-gray-700 font-medium">ताज़ा डेस्क अपडेट्स</span>
+          </nav>
+
+          <main className="bg-white rounded-xl p-4 sm:p-7 border border-gray-200 shadow-xs space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="bg-[#d60000] text-white text-xs font-bold px-2.5 py-1 rounded">
+                  {liveCategory}
+                </span>
+                <span className="text-xs text-gray-500">{liveDate}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(liveTitle + ' ' + currentUrl)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 bg-[#25D366] text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-[#20bd5a] transition"
+                >
+                  <i className="fa-brands fa-whatsapp text-sm"></i> WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-1.5 bg-gray-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-black transition"
+                >
+                  <i className="fa-solid fa-copy text-xs"></i>
+                  {copied ? 'लिंक कॉपी हो गया!' : 'लिंक कॉपी'}
+                </button>
+              </div>
+            </div>
+
+            {livePhoto && (
+              <div className="rounded-xl overflow-hidden bg-gray-50 border border-gray-100">
+                <img
+                  src={livePhoto}
+                  alt={liveTitle}
+                  className="w-full max-h-[560px] object-contain mx-auto"
+                />
+              </div>
+            )}
+
+            {liveDescription && (
+              <div className="whitespace-pre-line text-base sm:text-lg leading-relaxed text-gray-800">
+                {liveDescription}
+              </div>
+            )}
+
+            <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+              <Link to="/" className="text-sm font-semibold text-[#d60000] hover:underline">
+                ← होम पेज पर वापस जाएं
+              </Link>
+              <Link to="/about" className="text-sm font-semibold text-gray-600 hover:underline">
+                डेस्क प्रबंधन →
+              </Link>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // STATIC ARTICLE VIEW (data/news.js)
+  const article = staticArticle;
 
   if (!article) {
     return (
@@ -28,21 +204,13 @@ export default function ArticleDetail() {
     );
   }
 
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const relatedNews = news.filter((n) => n.category === article.category && n.id !== article.id).slice(0, 4);
-
-  const handleCopyLink = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(currentUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    }
-  };
+  const relatedNews = news
+    .filter((n) => n.category === article.category && n.id !== article.id)
+    .slice(0, 4);
 
   return (
     <div className="bg-[#f1f5f9] min-h-screen py-6">
       <div className="max-w-7xl mx-auto px-4">
-        {/* Breadcrumb */}
         <nav className="text-xs text-gray-500 mb-4 flex flex-wrap items-center gap-1.5">
           <Link to="/" className="hover:text-[#d60000] transition">होम</Link>
           <span>›</span>
@@ -56,9 +224,7 @@ export default function ArticleDetail() {
         </nav>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Main Article Content (8 cols) */}
           <main className="lg:col-span-8 bg-white rounded-xl p-4 sm:p-7 border border-gray-200 shadow-xs">
-            {/* Category Pill & Location */}
             <div className="flex items-center gap-2 mb-3">
               <span className="bg-[#d60000] text-white text-xs font-bold px-2.5 py-1 rounded">
                 {article.category}
@@ -68,12 +234,10 @@ export default function ArticleDetail() {
               </span>
             </div>
 
-            {/* Article Headline */}
             <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight mb-4">
               {article.title}
             </h1>
 
-            {/* Author & Timestamp Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 py-3 border-y border-gray-100 mb-5">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1 font-semibold text-gray-700">
@@ -87,7 +251,6 @@ export default function ArticleDetail() {
                 </span>
               </div>
 
-              {/* Share Pills Top */}
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-gray-400 mr-1 hidden sm:inline">शेयर करें:</span>
                 <a
@@ -120,7 +283,6 @@ export default function ArticleDetail() {
               </div>
             </div>
 
-            {/* Featured Image */}
             <div className="rounded-xl overflow-hidden mb-6 bg-gray-100 aspect-16/10">
               <img
                 src={article.image}
@@ -129,7 +291,6 @@ export default function ArticleDetail() {
               />
             </div>
 
-            {/* Full Story Content */}
             <div className="space-y-4 text-gray-800 text-base sm:text-lg leading-relaxed">
               <p className="font-semibold text-gray-900 border-l-4 border-[#d60000] pl-3 py-1 bg-red-50/50 rounded-r">
                 {article.description}
@@ -139,7 +300,6 @@ export default function ArticleDetail() {
                 <strong>राज्य ब्यूरो:</strong> संबंधित क्षेत्र में इस विषय को लेकर प्रशासनिक स्तर पर भी बैठकों का दौर जारी है। सक्षम अधिकारियों ने आवश्यक दिशा-निर्देश जारी करते हुए व्यवस्थाओं को और अधिक सुदृढ़ बनाने के निर्देश दिए हैं।
               </p>
 
-              {/* In-article highlight box */}
               <div className="my-6 p-4 rounded-xl bg-amber-50 border border-amber-200">
                 <h4 className="text-sm font-bold text-amber-900 flex items-center gap-2 mb-1">
                   <i className="fa-solid fa-circle-info text-amber-600"></i>
@@ -161,7 +321,6 @@ export default function ArticleDetail() {
               </p>
             </div>
 
-            {/* Tags Strip */}
             {article.tags && article.tags.length > 0 && (
               <div className="mt-8 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-gray-500 mr-1">टैग्स:</span>
@@ -176,7 +335,6 @@ export default function ArticleDetail() {
               </div>
             )}
 
-            {/* Bottom Sharing Bar */}
             <div className="mt-6 p-4 rounded-xl bg-gray-50 border border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-xs font-bold text-gray-700">
                 इस खबर को अपने दोस्तों और ग्रुप में शेयर करें:
@@ -200,7 +358,6 @@ export default function ArticleDetail() {
               </div>
             </div>
 
-            {/* Related News Section */}
             {relatedNews.length > 0 && (
               <div className="mt-10 pt-6 border-t-2 border-gray-100">
                 <div className="flex items-center gap-2 mb-4">
@@ -218,9 +375,7 @@ export default function ArticleDetail() {
             )}
           </main>
 
-          {/* Right Sidebar (4 cols) */}
           <aside className="lg:col-span-4 space-y-6">
-            {/* WhatsApp Card */}
             <div className="bg-[#075E54] text-white rounded-xl p-4 shadow-xs">
               <div className="flex items-center gap-2 text-emerald-200 text-xs font-bold mb-1">
                 <i className="fa-brands fa-whatsapp text-lg text-green-400"></i>
@@ -240,7 +395,6 @@ export default function ArticleDetail() {
               </a>
             </div>
 
-            {/* Trending News Widget */}
             <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden">
               <div className="bg-[#d60000] text-white px-4 py-2.5 flex items-center justify-between">
                 <h3 className="text-sm font-bold flex items-center gap-2">
@@ -266,7 +420,6 @@ export default function ArticleDetail() {
               </div>
             </div>
 
-            {/* YouTube Widget */}
             <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs">
               <h4 className="text-sm font-bold text-gray-900 mb-2 flex items-center gap-2">
                 <i className="fa-brands fa-youtube text-red-600"></i>
@@ -285,7 +438,6 @@ export default function ArticleDetail() {
               </a>
             </div>
 
-            {/* Sidebar Ad Banner */}
             <AdBanner slot="sidebar" />
           </aside>
         </div>
